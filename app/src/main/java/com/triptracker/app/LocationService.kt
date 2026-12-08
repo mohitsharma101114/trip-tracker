@@ -17,7 +17,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
-/** Foreground service: background me (screen off ho ya app band ho) location capture karta rehta hai. */
+/** Foreground service: keeps recording location in the background, even with the screen off. */
 class LocationService : Service() {
 
     private lateinit var client: FusedLocationProviderClient
@@ -51,7 +51,7 @@ class LocationService : Service() {
         try {
             client.requestLocationUpdates(req, callback, mainLooper)
         } catch (e: SecurityException) {
-            // permission nahi mili
+            // location permission not granted
         }
         return START_STICKY
     }
@@ -80,7 +80,7 @@ class LocationService : Service() {
         )
         val km = String.format("%.2f", TripStore.distanceM / 1000.0)
         return NotificationCompat.Builder(this, channelId())
-            .setContentTitle("Trip chal rahi hai")
+            .setContentTitle("Trip in progress")
             .setContentText("Distance: $km km")
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentIntent(pi)

@@ -102,9 +102,9 @@ class MainActivity : AppCompatActivity() {
             ActivityCompat.requestPermissions(
                 this, arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2
             )
-            Toast.makeText(this, "\"Allow all the time\" chunein", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Please choose \"Allow all the time\"", Toast.LENGTH_LONG).show()
         } else {
-            Toast.makeText(this, "Background location pehle se on hai", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Background location is already enabled", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -157,7 +157,7 @@ class MainActivity : AppCompatActivity() {
         val arr = TripStore.loadArray(this)
         if (arr.length() == 0) {
             val t = TextView(this)
-            t.text = "Abhi koi trip save nahi hai"
+            t.text = "No trips saved yet"
             t.setTextColor(0xFF94A3B8.toInt())
             t.setPadding(28, 28, 28, 28)
             history.addView(t)

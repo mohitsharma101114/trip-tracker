@@ -52,12 +52,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="12dp"
-        android:text="Background location allow karein"/>
+        android:text="Allow background location"/>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Purani Trips"
+        android:text="Trip history"
         android:textColor="#94A3B8"
         android:textSize="16sp"
         android:padding="12dp"/>

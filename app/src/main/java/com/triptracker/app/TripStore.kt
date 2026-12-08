@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 
 data class Pt(val lat: Double, val lng: Double, val t: Long)
 
-/** Trip ka saara data yahaan rakha jaata hai. Service aur Activity dono isi ko use karte hain. */
+/** Holds all trip data. Shared by the service and the activity. */
 object TripStore {
 
     var tracking = false
@@ -29,7 +29,7 @@ object TripStore {
         if (points.isNotEmpty()) {
             val last = points[points.size - 1]
             val d = haversine(last.lat, last.lng, lat, lng)
-            // bahut chhoti ya galat GPS jump ko filter karo
+            // ignore tiny GPS jitter
             if (d < 3.0) return
             distanceM += d
         }
@@ -56,7 +56,7 @@ object TripStore {
         }
     }
 
-    /** Trip khatam hone par use permanent list me save karo. */
+    /** Saves the finished trip to the permanent list. */
     fun saveTrip(c: Context) {
         if (points.size < 2) return
         val arr = loadArray(c)
