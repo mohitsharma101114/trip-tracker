@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check secrets
         env:
@@ -28,21 +28,24 @@ jobs:
             echo "::error::SHEET_API_URL secret not found. Add it in Settings > Secrets and variables > Actions."
             exit 1
           fi
-          echo "All secrets found. Sheet URL ends with: ${SU: -10}"
+          echo "All secrets found."
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Gradle 8.7
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.7/bin" >> "$GITHUB_PATH"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Accept Android SDK licenses
+        run: |
+          echo "Android SDK: $ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Decode keystore
         env:
@@ -55,9 +58,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SHEET_API_URL: ${{ secrets.SHEET_API_URL }}
         run: |
+          gradle --version
           gradle assembleRelease --no-daemon --stacktrace
           cp app/build/outputs/apk/release/app-release.apk TripTracker.apk
 
+      # Every build creates a Release — the phone app downloads new versions from here
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -66,9 +71,3 @@ jobs:
           body: "Commit: ${{ github.event.head_commit.message }}"
           files: TripTracker.apk
           make_latest: true
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TripTracker-APK
-          path: TripTracker.apk
