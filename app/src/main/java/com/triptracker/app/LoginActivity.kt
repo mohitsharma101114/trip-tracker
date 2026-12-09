@@ -23,7 +23,7 @@ class LoginActivity : AppCompatActivity() {
     private var verifyToken = ""
     private var resetPin = false
 
-    private lateinit var title: TextView
+    private lateinit var titleView: TextView
     private lateinit var subtitle: TextView
     private lateinit var emailBox: EditText
     private lateinit var otpBox: EditText
@@ -38,7 +38,7 @@ class LoginActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_login)
-        title = findViewById(R.id.title)
+        titleView = findViewById(R.id.title)
         subtitle = findViewById(R.id.subtitle)
         emailBox = findViewById(R.id.email)
         otpBox = findViewById(R.id.otp)
@@ -72,12 +72,12 @@ class LoginActivity : AppCompatActivity() {
         link.visibility = if (s == Step.OTP || s == Step.PIN_ENTER) View.VISIBLE else View.GONE
         when (s) {
             Step.EMAIL -> {
-                title.text = "Log in with your email"
+                titleView.text = "Log in with your email"
                 subtitle.text = "We will send a 6-digit code to your email."
                 action.text = "Send OTP"
             }
             Step.OTP -> {
-                title.text = "Enter the OTP"
+                titleView.text = "Enter the OTP"
                 subtitle.text = "We sent a 6-digit code to\n$email\n(check Spam too)"
                 action.text = "Verify OTP"
                 link.text = "Resend OTP"
@@ -85,7 +85,7 @@ class LoginActivity : AppCompatActivity() {
                 otpBox.requestFocus()
             }
             Step.PIN_ENTER -> {
-                title.text = "Enter your PIN"
+                titleView.text = "Enter your PIN"
                 subtitle.text = email
                 action.text = "Log in"
                 link.text = "Forgot PIN? Create a new one"
@@ -93,7 +93,7 @@ class LoginActivity : AppCompatActivity() {
                 pinBox.requestFocus()
             }
             Step.PIN_CREATE -> {
-                title.text = if (resetPin) "Create a new PIN" else "Create your PIN"
+                titleView.text = if (resetPin) "Create a new PIN" else "Create your PIN"
                 subtitle.text = "Choose a 4-digit PIN for $email"
                 action.text = "Save PIN & log in"
                 pinBox.setText("")
