@@ -17,7 +17,7 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
-/** Foreground service: background me (screen off ho ya app band ho) location capture karta rehta hai. */
+/** Foreground service: keeps capturing location in the background (screen off or app closed). */
 class LocationService : Service() {
 
     private lateinit var client: FusedLocationProviderClient
@@ -51,11 +51,11 @@ class LocationService : Service() {
         try {
             startForeground(1, buildNotif())
         } catch (e: Exception) {
-            // Background se location service shuru karne ki ijazat nahi mili
+            // Not allowed to start a location service from the background
             stopSelf()
             return START_NOT_STICKY
         }
-        // Android ne app band karke service dubara chalayi -> adhoori trip wapas laao
+        // Android restarted the service after killing the app -> restore the unfinished trip
         if (!TripStore.tracking && !TripStore.restoreLive(this)) {
             stopTracking()
             return START_NOT_STICKY
@@ -69,7 +69,7 @@ class LocationService : Service() {
                 client.requestLocationUpdates(req, callback, mainLooper)
                 requested = true
             } catch (e: SecurityException) {
-                // permission nahi mili
+                // permission not granted
             }
         }
         return START_STICKY
@@ -108,10 +108,10 @@ class LocationService : Service() {
         val km = String.format("%.2f", TripStore.distanceM / 1000.0)
         val stop = TripStore.currentStop
         val text = if (stop != null)
-            "Distance: $km km  •  Yahan ${fmtMin(stop.durationMs)} se ruke hain"
-        else "Distance: $km km  •  Ruke: ${TripStore.stops.size} jagah"
+            "Distance: $km km  •  Stopped here for ${fmtMin(stop.durationMs)}"
+        else "Distance: $km km  •  Stops: ${TripStore.stops.size}"
         return NotificationCompat.Builder(this, channelId())
-            .setContentTitle("Trip chal rahi hai")
+            .setContentTitle("Trip in progress")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentIntent(openAppIntent())
@@ -127,8 +127,8 @@ class LocationService : Service() {
     private fun showEndedNotif() {
         val km = String.format("%.2f", TripStore.distanceM / 1000.0)
         val n = NotificationCompat.Builder(this, channelId())
-            .setContentTitle("Trip apne aap khatam ho gayi")
-            .setContentText("Start point par wapas pahunch gaye  •  $km km  •  ${TripStore.stops.size} jagah ruke")
+            .setContentTitle("Trip ended automatically")
+            .setContentText("Back at the starting point  •  $km km  •  ${TripStore.stops.size} stops")
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentIntent(openAppIntent())
             .setAutoCancel(true)
@@ -139,7 +139,7 @@ class LocationService : Service() {
     companion object {
         fun fmtMin(ms: Long): String {
             val m = ms / 60000
-            return if (m >= 60) "${m / 60} ghante ${m % 60} min" else "$m min"
+            return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
         }
     }
 }

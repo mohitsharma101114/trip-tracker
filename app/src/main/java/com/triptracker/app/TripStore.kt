@@ -12,28 +12,28 @@ import kotlin.math.sqrt
 
 data class Pt(val lat: Double, val lng: Double, val t: Long)
 
-/** Ek jagah jahan user ruka. start/end = kab pahuncha, kab nikla. */
+/** A place where the user stopped. start/end = arrival and departure time. */
 data class Stop(val lat: Double, val lng: Double, val start: Long, var end: Long) {
     val durationMs get() = end - start
 }
 
-/** Trip ka saara data yahaan rakha jaata hai. Service aur Activity dono isi ko use karte hain. */
+/** Holds all trip data. Used by both the Service and the Activity. */
 object TripStore {
 
-    // ===== Settings (zarurat ho to yahan badlein) =====
-    /** Itne meter ke andar rahe to "ek hi jagah" maana jayega */
+    // ===== Settings (change these if needed) =====
+    /** Staying within this many meters counts as "one place" */
     const val STOP_RADIUS_M = 500.0
-    /** Kam se kam itni der ek jagah rahe tabhi "ruke" maana jayega */
+    /** Minimum time in one place to count as a stop */
     const val MIN_STOP_MS = 10 * 60 * 1000L          // 10 minute
-    /** Start point ke itne meter andar wapas aaye to trip apne aap END */
+    /** Returning within this many meters of the start ends the trip automatically */
     const val HOME_RADIUS_M = 500.0
-    /** Pehle start se itna door jana zaroori hai, tabhi auto-end active hoga */
+    /** Must first go this far from the start before auto-end is armed */
     const val LEAVE_HOME_M = 800.0
-    /** GPS ki chhoti hilne-dulne (drift) ko km me na jodo */
+    /** Ignore small GPS drift when adding distance */
     private const val MIN_MOVE_M = 25.0
-    /** Stop pakka hone par sirf itne meter ke andar wala drift hataya jayega */
+    /** When a stop is confirmed, only drift within this radius is removed */
     private const val SETTLE_M = 150.0
-    /** Isse tez "chhalang" GPS ki galti hai (≈250 km/h) */
+    /** Jumps faster than this are GPS errors (≈250 km/h) */
     private const val MAX_SPEED_MS = 70.0
 
     var tracking = false
@@ -47,13 +47,13 @@ object TripStore {
 
     private var startPt: Pt? = null
     private var leftStart = false
-    private var anchor: Pt? = null       // jahan se "shayad ruke hain" shuru hua
-    private var anchorDist = 0.0         // us waqt tak ka distance
-    private var anchorIdx = 0            // us waqt points list ka index
+    private var anchor: Pt? = null       // where a possible stop began
+    private var anchorDist = 0.0         // distance at that moment
+    private var anchorIdx = 0            // points-list index at that moment
     private var lastFix: Pt? = null
     private var lastLiveSave = 0L
 
-    /** Nayi trip shuru */
+    /** Start a new trip */
     fun begin(c: Context) {
         tracking = true
         startTime = System.currentTimeMillis()
@@ -72,7 +72,7 @@ object TripStore {
         saveLive(c, force = true)
     }
 
-    /** Timer ke liye: trip chal rahi ho to ab tak, khatam ho gayi to fixed time */
+    /** For the timer: running time while tracking, fixed duration once ended */
     fun elapsedMs(): Long = when {
         tracking && startTime > 0 -> System.currentTimeMillis() - startTime
         endTime > 0 && startTime > 0 -> endTime - startTime
@@ -80,8 +80,8 @@ object TripStore {
     }
 
     /**
-     * Naya GPS point. true return kare to matlab user start point par wapas aa gaya
-     * aur trip apne aap khatam honi chahiye.
+     * New GPS fix. Returns true when the user is back at the start point
+     * and the trip should end automatically.
      */
     fun add(c: Context, lat: Double, lng: Double, accuracy: Float, t: Long): Boolean {
         if (!tracking) return false
@@ -95,7 +95,7 @@ object TripStore {
             return false
         }
 
-        // GPS ki galat chhalang ignore karo
+        // Ignore bad GPS jumps
         val last = points[points.size - 1]
         val dLast = dist(last, p)
         val dt = (t - last.t) / 1000.0
@@ -112,29 +112,29 @@ object TripStore {
                 saveLive(c, force = true)
             }
             if (currentStop != null) {
-                // Ruke hue hain: km nahi badhega
+                // Stopped: distance does not increase
                 currentStop!!.end = t
                 saveLive(c)
                 return checkHome(p)
             }
-            // GPS band tha aur lambi der baad point aaya (phone so gaya) -> bhi ruke the
+            // No fixes for a long time (phone asleep) -> also a stop
             if (t - prev.t >= MIN_STOP_MS) {
                 confirmStop(a, t, p)
                 saveLive(c, force = true)
                 return checkHome(p)
             }
         } else {
-            // 500 m ke bahar nikal gaye
+            // Left the 500 m area
             val prev = lastFix ?: a
             if (currentStop == null && t - prev.t >= MIN_STOP_MS) {
-                // Beech me updates nahi aaye, par itni der wahin the
+                // No updates in between, but stayed there long enough
                 confirmStop(a, t, prev)
             }
             currentStop?.let { it.end = maxOf(it.end, prev.t) }
             currentStop = null
         }
 
-        // Distance jodna (chhota drift ignore)
+        // Add distance (ignore small drift)
         val minMove = max(MIN_MOVE_M, accuracy.toDouble())
         val lastAccepted = points[points.size - 1]
         val d = dist(lastAccepted, p)
@@ -154,8 +154,8 @@ object TripStore {
     }
 
     /**
-     * Stop pakka karo. Stop ki jagah ke 150 m ke andar jo bhi GPS drift wala
-     * km juda tha, sirf wo hatao (wahan tak aane ka asli rasta bacha rahe).
+     * Confirm a stop. Remove only the GPS-drift distance within 150 m of the stop,
+     * keeping the real route that led there.
      */
     private fun confirmStop(a: Pt, now: Long, here: Pt) {
         var i = points.size - 1
@@ -177,7 +177,7 @@ object TripStore {
         return leftStart && d <= HOME_RADIUS_M
     }
 
-    /** Trip khatam karo aur save karo. Dobara call ho to kuch nahi karta. */
+    /** End and save the trip. Does nothing if called again. */
     fun finish(c: Context, auto: Boolean = false) {
         if (!tracking) return
         tracking = false
@@ -241,7 +241,7 @@ object TripStore {
         return out
     }
 
-    /** Trip khatam hone par use permanent list me save karo. */
+    /** Save the finished trip to the permanent list. */
     private fun saveTrip(c: Context, auto: Boolean) {
         if (points.size < 2 && stops.isEmpty()) return
         val arr = loadArray(c)
@@ -256,7 +256,7 @@ object TripStore {
         prefs(c).edit().putString("list", arr.toString()).apply()
     }
 
-    // ===== Chalti trip ko phone me bachana (agar Android app ko band kar de) =====
+    // ===== Persist the running trip (in case Android kills the app) =====
 
     fun saveLive(c: Context, force: Boolean = false) {
         val now = System.currentTimeMillis()
@@ -290,7 +290,7 @@ object TripStore {
         return Pt(p.getDouble(0), p.getDouble(1), p.getLong(2))
     }
 
-    /** App dubara khule to adhoori trip wapas laao. true = trip mil gayi */
+    /** Restore an unfinished trip when the app reopens. true = trip found */
     fun restoreLive(c: Context): Boolean {
         val s = prefs(c).getString("live", null) ?: return false
         return try {

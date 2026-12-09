@@ -74,17 +74,17 @@ class MainActivity : AppCompatActivity() {
         val ver = findViewById<TextView>(R.id.version)
         ver.text = "v${BuildConfig.VERSION_CODE}  •  Update check"
         ver.setOnClickListener {
-            if (TripStore.tracking) toast("Trip chalte waqt update nahi hoga, pehle END karein")
+            if (TripStore.tracking) toast("Updates are paused during a trip. End the trip first.")
             else Updater.check(this, manual = true)
         }
 
         ensurePerms()
 
-        // Phone/app band hone se adhoori trip reh gayi thi -> wapas chalu karo
+        // A trip was left unfinished because the phone/app was closed -> resume it
         if (!TripStore.tracking && TripStore.hasLiveTrip(this) && hasFineLocation()) {
             if (TripStore.restoreLive(this)) {
                 ContextCompat.startForegroundService(this, Intent(this, LocationService::class.java))
-                toast("Adhoori trip wapas chalu ki gayi")
+                toast("Unfinished trip resumed")
             }
         }
         wasTracking = TripStore.tracking
@@ -127,9 +127,9 @@ class MainActivity : AppCompatActivity() {
             ActivityCompat.requestPermissions(
                 this, arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2
             )
-            toast("\"Allow all the time\" chunein")
+            toast("Choose \"Allow all the time\"")
         } else {
-            toast("Background location pehle se on hai")
+            toast("Background location is already allowed")
         }
     }
 
@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.startForegroundService(this, i)
             wasTracking = true
         } else {
-            // Pehle trip band karo (timer yahin ruk jayega), fir service
+            // End the trip first (this stops the timer), then the service
             TripStore.finish(this)
             stopService(i)
             wasTracking = false
@@ -158,8 +158,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun onTripEnded(auto: Boolean) {
         renderHistory()
-        if (auto) toast("Start point par wapas aa gaye — trip apne aap khatam ho gayi")
-        // Abhi khatam hui trip ko map par stops ke saath dikhao
+        if (auto) toast("Back at the starting point — trip ended automatically")
+        // Show the trip that just ended on the map, with its stops
         val arr = TripStore.loadArray(this)
         if (arr.length() > 0) showTrip(arr.getJSONObject(arr.length() - 1), showList = TripStore.stops.isNotEmpty())
     }
@@ -173,7 +173,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        // Service ne trip apne aap khatam kar di (start point par wapas aaye)
+        // The service ended the trip automatically (returned to start point)
         if (wasTracking && !TripStore.tracking) {
             wasTracking = false
             updateButton()
@@ -187,9 +187,9 @@ class MainActivity : AppCompatActivity() {
             val cur = TripStore.currentStop
             val n = TripStore.stops.size
             val txt = when {
-                cur != null -> "⏸ Aap yahan ${fmtMin(cur.durationMs)} se ruke hain (${fmtTime(cur.start)} se)" +
-                        if (n > 1) "  •  Kul $n jagah ruke" else ""
-                n > 0 -> "Ab tak $n jagah ruke  •  Kul ${fmtMin(TripStore.stops.sumOf { it.durationMs })}"
+                cur != null -> "⏸ Stopped here for ${fmtMin(cur.durationMs)} (since ${fmtTime(cur.start)})" +
+                        if (n > 1) "  •  $n stops in total" else ""
+                n > 0 -> "$n stops so far  •  Total ${fmtMin(TripStore.stops.sumOf { it.durationMs })}"
                 else -> ""
             }
             stopInfo.text = txt
@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
         }
         line!!.setPoints(pts)
 
-        // Stops ke marker (sirf jab badle)
+        // Stop markers (redrawn only when they change)
         val stops = TripStore.stops
         if (stops.size != liveStopsDrawn) {
             for (m in liveStopMarkers) map.overlays.remove(m)
@@ -234,7 +234,7 @@ class MainActivity : AppCompatActivity() {
         val arr = TripStore.loadArray(this)
         if (arr.length() == 0) {
             val t = TextView(this)
-            t.text = "Abhi koi trip save nahi hai"
+            t.text = "No saved trips yet"
             t.setTextColor(0xFF94A3B8.toInt())
             t.setPadding(28, 28, 28, 28)
             history.addView(t)
@@ -250,9 +250,9 @@ class MainActivity : AppCompatActivity() {
             var txt = "${fmtDate(start)}\n${fmtTime(start)} → ${fmtTime(end)}   •   " +
                     "${String.format("%.2f", km)} km   •   ${fmtDur(end - start)}"
             if (stops.isNotEmpty()) {
-                txt += "\n⏸ ${stops.size} jagah ruke  •  ${fmtMin(stops.sumOf { it.durationMs })}  (dekhne ke liye tap karein)"
+                txt += "\n⏸ ${stops.size} stops  •  ${fmtMin(stops.sumOf { it.durationMs })}  (tap to view)"
             }
-            if (o.optBoolean("auto", false)) txt += "\n✓ Start point par wapas aakar apne aap END"
+            if (o.optBoolean("auto", false)) txt += "\n✓ Ended automatically on return to start"
             tv.text = txt
             tv.setTextColor(0xFFF1F5F9.toInt())
             tv.textSize = 15f
@@ -301,9 +301,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopLine(s: Stop) =
-        "${fmtTime(s.start)} – ${fmtTime(s.end)}  (${fmtMin(s.durationMs)} ruke)"
+        "${fmtTime(s.start)} – ${fmtTime(s.end)}  (stopped ${fmtMin(s.durationMs)})"
 
-    /** Kahan kahan ruke aur kitni der — list dikhao, jagah ka naam background me dhoondo */
+    /** Show where and how long the user stopped; look up place names in the background */
     private fun showStopsDialog(stops: List<Stop>) {
         val names = arrayOfNulls<String>(stops.size)
         fun build(): String {
@@ -312,11 +312,11 @@ class MainActivity : AppCompatActivity() {
                 sb.append("${i + 1}. ${stopLine(s)}\n")
                 sb.append("    📍 ").append(names[i] ?: String.format("%.5f, %.5f", s.lat, s.lng)).append("\n\n")
             }
-            sb.append("Kul ruke: ${fmtMin(stops.sumOf { it.durationMs })}")
+            sb.append("Total stopped: ${fmtMin(stops.sumOf { it.durationMs })}")
             return sb.toString()
         }
         val dlg = AlertDialog.Builder(this)
-            .setTitle("Kahan kahan ruke (${stops.size})")
+            .setTitle("Stops (${stops.size})")
             .setMessage(build())
             .setPositiveButton("OK", null)
             .show()

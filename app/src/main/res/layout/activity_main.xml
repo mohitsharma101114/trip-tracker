@@ -64,7 +64,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="12dp"
-        android:text="Background location allow karein"/>
+        android:text="Allow background location"/>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -76,7 +76,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Purani Trips"
+            android:text="Past Trips"
             android:textColor="#94A3B8"
             android:textSize="16sp"
             android:paddingVertical="12dp"/>

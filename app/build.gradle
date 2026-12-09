@@ -3,9 +3,9 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-// GitHub Actions har build par apne aap number badhata hai (1, 2, 3 ...)
+// GitHub Actions increments this number on every build (1, 2, 3 ...)
 def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-// Kis GitHub repo se update check karna hai (apne aap bhar jata hai)
+// GitHub repo to check for updates (filled in automatically)
 def updateRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
 def keystorePath = System.getenv("KEYSTORE_FILE")
 
@@ -41,7 +41,7 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Hamesha ek hi key se sign -> update bina uninstall ke ho jata hai
+            // Always sign with the same key -> updates install without uninstalling
             if (keystorePath) signingConfig signingConfigs.release
         }
     }

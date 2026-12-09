@@ -17,8 +17,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * GitHub Releases se naya version check karta hai, download karta hai aur install karta hai.
- * Purani app hatane ki zarurat nahi padti — data bhi bacha rehta hai.
+ * Checks GitHub Releases for a new version, downloads it and installs it.
+ * No uninstall needed — saved data is kept.
  */
 object Updater {
 
@@ -28,7 +28,7 @@ object Updater {
     fun check(act: Activity, manual: Boolean = false) {
         val repo = BuildConfig.UPDATE_REPO
         if (repo.isBlank()) {
-            if (manual) toast(act, "Ye build GitHub se nahi bana, update check nahi hoga")
+            if (manual) toast(act, "This build was not made on GitHub, so updates can't be checked")
             return
         }
         if (busy || TripStore.tracking) return
@@ -63,13 +63,13 @@ object Updater {
                     if (latest > BuildConfig.VERSION_CODE && apkUrl != null) {
                         askUpdate(act, latest, apkUrl!!)
                     } else if (manual) {
-                        toast(act, "App pehle se latest hai (v${BuildConfig.VERSION_CODE})")
+                        toast(act, "You already have the latest version (v${BuildConfig.VERSION_CODE})")
                     }
                 }
             } catch (e: Exception) {
                 act.runOnUiThread {
                     busy = false
-                    if (manual) toast(act, "Update check nahi ho paya: internet dekhein")
+                    if (manual) toast(act, "Could not check for updates. Check your internet connection.")
                 }
             }
         }.start()
@@ -78,34 +78,34 @@ object Updater {
     private fun askUpdate(act: Activity, ver: Int, url: String) {
         if (act.isFinishing || TripStore.tracking) return
         AlertDialog.Builder(act)
-            .setTitle("Naya update aaya hai")
-            .setMessage("Version $ver available hai (aapke paas v${BuildConfig.VERSION_CODE}).\n" +
-                    "Abhi update karein? Purani trips safe rahengi.")
+            .setTitle("Update available")
+            .setMessage("Version $ver is available (you have v${BuildConfig.VERSION_CODE}).\n" +
+                    "Update now? Your saved trips will be kept.")
             .setPositiveButton("Update") { _, _ -> startUpdate(act, url) }
-            .setNegativeButton("Baad me", null)
+            .setNegativeButton("Later", null)
             .show()
     }
 
     private fun startUpdate(act: Activity, url: String) {
-        // Ek baar "Is source se install allow" karna zaroori hai
+        // "Allow from this source" must be enabled once
         if (Build.VERSION.SDK_INT >= 26 && !act.packageManager.canRequestPackageInstalls()) {
             AlertDialog.Builder(act)
-                .setTitle("Ek baar permission dein")
-                .setMessage("Agli screen par \"Allow from this source\" ON karein, fir wapas aakar dubara Update dabayein. Ye sirf ek baar karna hai.")
-                .setPositiveButton("Theek hai") { _, _ ->
+                .setTitle("One-time permission needed")
+                .setMessage("On the next screen, turn ON \"Allow from this source\", then come back and tap Update again. You only need to do this once.")
+                .setPositiveButton("OK") { _, _ ->
                     act.startActivity(
                         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:${act.packageName}"))
                     )
                     lastCheck = 0L
                 }
-                .setNegativeButton("Baad me", null)
+                .setNegativeButton("Later", null)
                 .show()
             return
         }
 
         val dlg = AlertDialog.Builder(act)
-            .setTitle("Update download ho raha hai")
+            .setTitle("Downloading update")
             .setMessage("0%")
             .setCancelable(false)
             .show()
@@ -140,14 +140,14 @@ object Updater {
                         }
                     }
                 }
-                act.runOnUiThread { dlg.setMessage("Install ho raha hai…") }
+                act.runOnUiThread { dlg.setMessage("Installing…") }
                 install(act, file)
                 act.runOnUiThread { if (dlg.isShowing) dlg.dismiss(); busy = false }
             } catch (e: Exception) {
                 act.runOnUiThread {
                     if (dlg.isShowing) dlg.dismiss()
                     busy = false
-                    toast(act, "Update fail: ${e.message}")
+                    toast(act, "Update failed: ${e.message}")
                 }
             }
         }.start()
@@ -158,7 +158,7 @@ object Updater {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(c.packageName)
         if (Build.VERSION.SDK_INT >= 31) {
-            // Android 12+ par jahan possible ho, bina "Install" dabaye update
+            // On Android 12+, update without an "Install" tap where possible
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val sessionId = installer.createSession(params)
@@ -181,7 +181,7 @@ object Updater {
         Toast.makeText(c, msg, Toast.LENGTH_LONG).show()
 }
 
-/** Android install ka result yahan bhejta hai. */
+/** Android sends the install result here. */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)) {
@@ -195,7 +195,7 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> { /* app restart ho jayegi */ }
             else -> {
                 val msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
-                Toast.makeText(c, "Update install nahi hua: $msg", Toast.LENGTH_LONG).show()
+                Toast.makeText(c, "Update was not installed: $msg", Toast.LENGTH_LONG).show()
             }
         }
     }
