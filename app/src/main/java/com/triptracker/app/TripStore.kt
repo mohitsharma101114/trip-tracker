@@ -25,10 +25,12 @@ object TripStore {
     const val STOP_RADIUS_M = 500.0
     /** Minimum time in one place to count as a stop */
     const val MIN_STOP_MS = 10 * 60 * 1000L          // 10 minute
+    /** km start counting only after moving further than this from the start point */
+    const val START_ZONE_M = 100.0
     /** Returning within this many meters of the start ends the trip automatically */
-    const val HOME_RADIUS_M = 500.0
-    /** Must first go this far from the start before auto-end is armed */
-    const val LEAVE_HOME_M = 800.0
+    const val HOME_RADIUS_M = 100.0
+    /** ...but only if at least this much time has passed since START */
+    const val MIN_TRIP_FOR_AUTO_END_MS = 60 * 60 * 1000L   // 1 hour
     /** Ignore small GPS drift when adding distance */
     private const val MIN_MOVE_M = 25.0
     /** When a stop is confirmed, only drift within this radius is removed */
@@ -46,7 +48,10 @@ object TripStore {
     var lastAutoEnded = false
 
     private var startPt: Pt? = null
-    private var leftStart = false
+    private var leftStart = false   // true once the user moved > START_ZONE_M from start
+
+    /** false while still within 100 m of the start point (km not counting yet) */
+    val departed get() = leftStart
     private var anchor: Pt? = null       // where a possible stop began
     private var anchorDist = 0.0         // distance at that moment
     private var anchorIdx = 0            // points-list index at that moment
@@ -100,6 +105,22 @@ object TripStore {
         val dLast = dist(last, p)
         val dt = (t - last.t) / 1000.0
         if (dt > 0 && dLast / dt > MAX_SPEED_MS && dLast > 300) return false
+
+        // Still within 100 m of the start point -> don't count km yet
+        if (!leftStart) {
+            if (dist(startPt!!, p) <= START_ZONE_M) {
+                lastFix = p
+                saveLive(c)
+                return false
+            }
+            // Just left the start area: start counting from the start point,
+            // and don't treat the waiting time at the start as a stop
+            leftStart = true
+            anchor = p
+            anchorDist = distanceM
+            anchorIdx = points.size - 1
+            lastFix = p
+        }
 
         val a = anchor ?: last.also { anchor = it; anchorDist = distanceM; anchorIdx = points.size - 1 }
         val inCluster = dist(a, p) <= STOP_RADIUS_M
@@ -170,11 +191,12 @@ object TripStore {
         currentStop = s
     }
 
+    /** Back within 100 m of the start, after having left it, and at least 1 hour after START */
     private fun checkHome(p: Pt): Boolean {
         val s = startPt ?: return false
-        val d = dist(s, p)
-        if (!leftStart && d > LEAVE_HOME_M) leftStart = true
-        return leftStart && d <= HOME_RADIUS_M
+        if (!leftStart) return false
+        if (p.t - startTime < MIN_TRIP_FOR_AUTO_END_MS) return false
+        return dist(s, p) <= HOME_RADIUS_M
     }
 
     /** End and save the trip. Does nothing if called again. */
