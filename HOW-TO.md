@@ -15,6 +15,9 @@ Shows start/end time, the full route on a map, total km, and **where you stopped
 5. **Auto UPDATE** — push code changes to GitHub and every installed app shows
    "Update available". No uninstall/reinstall, saved trips are kept.
 6. If Android kills the app during a trip, the unfinished trip resumes.
+7. **Login + Google Sheet** — each person logs in with email → OTP (sent to their email) →
+   4-digit PIN. Every finished trip is uploaded to your Google Sheet with that person's email,
+   plus a separate row for every stop (place name, arrival, departure, duration).
 
 > To change the settings (500 m, 10 min, etc.), edit the numbers at the top of `TripStore.kt`.
 
@@ -52,6 +55,49 @@ After this, **never uninstall again**.
 
 ---
 
+## Google Sheet + Login setup (one time)
+
+### A. Create the Sheet and paste the script
+1. Open **sheets.google.com** → **Blank spreadsheet**. Name it e.g. `Trip Tracker Data`.
+2. Menu **Extensions → Apps Script**. A code editor opens.
+3. Delete everything in `Code.gs` and paste the whole content of
+   `google-apps-script/Code.gs` from this project. Click **💾 Save**.
+4. At the top, choose the function **setup** in the dropdown and click **▶ Run**.
+   - Google asks for permission → **Review permissions** → choose your account.
+   - "Google hasn't verified this app" → **Advanced** → **Go to (project name) (unsafe)** → **Allow**.
+     (This is your own script, so it is safe.)
+   - The sheet now has tabs **Trips** and **Stops** (Users and Sessions are hidden).
+
+### B. Publish it as a web app
+5. Top right **Deploy → New deployment**.
+6. Click the ⚙ gear next to "Select type" → **Web app**.
+7. Set **Execute as: Me** and **Who has access: Anyone**. Click **Deploy**.
+8. Copy the **Web app URL** (it ends with `/exec`).
+
+### C. Give the URL to the app
+9. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**.
+   Name: `SHEET_API_URL`, Secret: the URL you copied → **Add secret**.
+10. Make any commit (or **Actions → Build APK → Run workflow**) to build a new version.
+    Phones get it through auto-update.
+
+### What you'll see in the Sheet
+- **Trips**: Email, Date, Start/End time, Duration, Distance (km), number of stops,
+  total stopped time, how it ended, start/end place, a Google Maps route link, device.
+- **Stops**: Email, stop number, arrived, left, duration, place name, map link.
+- To log a phone out: unhide the **Sessions** tab (right-click a tab → Show) and delete its row.
+
+### Changing the script later
+Edit the code → **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**.
+This keeps the same URL, so the app does not need changes.
+
+### Notes
+- OTP emails are sent from the Google account that owns the sheet (about 100 emails/day
+  on a free Gmail account). Ask users to check Spam the first time.
+- If there is no internet when a trip ends, it shows "⏳ Waiting to upload" and is sent
+  automatically the next time the app is opened online.
+
+---
+
 ## How to update in future
 1. Change code on GitHub and **Commit**.
 2. Actions builds a new version and publishes it as a Release (v2, v3, v4 …).
@@ -82,3 +128,5 @@ After this, **never uninstall again**.
 - Stop detection: 500 m radius, 10 min minimum; distance frozen during a stop + drift rollback
 - Updates: GitHub Releases API → PackageInstaller session (USER_ACTION_NOT_REQUIRED on Android 12+)
 - versionCode = GitHub run number; release APK signed with a fixed keystore (from Secrets)
+- Backend: Google Apps Script web app (OTP via MailApp, PIN stored as salted SHA-256,
+  session tokens hashed, duplicate-safe trip upload, reverse geocoding via Maps service)

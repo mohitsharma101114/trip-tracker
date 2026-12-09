@@ -5,6 +5,17 @@
     android:orientation="vertical"
     android:background="#0F172A">
 
+    <TextView
+        android:id="@+id/account"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#1E293B"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:text=""
+        android:textColor="#CBD5E1"
+        android:textSize="13sp"/>
+
     <org.osmdroid.views.MapView
         android:id="@+id/map"
         android:layout_width="match_parent"

@@ -53,6 +53,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not logged in -> show the login screen first (but never interrupt a running trip)
+        if (Api.configured && !Session.isLoggedIn(this) && !TripStore.tracking && !TripStore.hasLiveTrip(this)) {
+            openLogin()
+            return
+        }
         Configuration.getInstance().load(this, PreferenceManager.getDefaultSharedPreferences(this))
         Configuration.getInstance().userAgentValue = packageName
         setContentView(R.layout.activity_main)
@@ -78,6 +83,9 @@ class MainActivity : AppCompatActivity() {
             else Updater.check(this, manual = true)
         }
 
+        findViewById<TextView>(R.id.account).setOnClickListener { askLogout() }
+        updateAccount()
+
         ensurePerms()
 
         // A trip was left unfinished because the phone/app was closed -> resume it
@@ -97,6 +105,56 @@ class MainActivity : AppCompatActivity() {
         updateButton()
         handler.post(tick)
         if (!TripStore.tracking) Updater.check(this)
+        updateAccount()
+        syncTrips()
+    }
+
+    private fun openLogin() {
+        startActivity(Intent(this, LoginActivity::class.java))
+        finish()
+    }
+
+    private fun updateAccount() {
+        val v = findViewById<TextView>(R.id.account)
+        val e = Session.email(this)
+        v.text = when {
+            !Api.configured -> "Offline mode (Google Sheet not set up)"
+            e != null -> "👤 $e      •  Logout"
+            else -> "Not logged in — finish the trip, then log in"
+        }
+    }
+
+    private fun askLogout() {
+        if (!Session.isLoggedIn(this)) {
+            if (!TripStore.tracking && Api.configured) openLogin()
+            return
+        }
+        if (TripStore.tracking) { toast("End the trip before logging out"); return }
+        AlertDialog.Builder(this)
+            .setTitle("Log out?")
+            .setMessage("Logged in as ${Session.email(this)}.\nTrips not uploaded yet will upload when this person logs in again.")
+            .setPositiveButton("Log out") { _, _ ->
+                Session.clear(this)
+                openLogin()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** Upload finished trips to the Google Sheet (in the background). */
+    private fun syncTrips() {
+        Sync.start(this) { uploaded, error ->
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (uploaded > 0) toast("$uploaded trip(s) uploaded to Google Sheet")
+                if (!Session.isLoggedIn(this) && !TripStore.tracking && Api.configured) {
+                    toast(error ?: "Please log in again")
+                    openLogin()
+                    return@runOnUiThread
+                }
+                renderHistory()
+            }
+        }
     }
 
     override fun onPause() {
@@ -158,6 +216,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onTripEnded(auto: Boolean) {
         renderHistory()
+        syncTrips()
         if (auto) toast("Back at the starting point — trip ended automatically")
         // Show the trip that just ended on the map, with its stops
         val arr = TripStore.loadArray(this)
@@ -253,6 +312,9 @@ class MainActivity : AppCompatActivity() {
                 txt += "\n⏸ ${stops.size} stops  •  ${fmtMin(stops.sumOf { it.durationMs })}  (tap to view)"
             }
             if (o.optBoolean("auto", false)) txt += "\n✓ Ended automatically on return to start"
+            if (Api.configured) {
+                txt += if (o.optBoolean("synced", false)) "\n☁ Uploaded to sheet" else "\n⏳ Waiting to upload"
+            }
             tv.text = txt
             tv.setTextColor(0xFFF1F5F9.toInt())
             tv.textSize = 15f

@@ -8,6 +8,8 @@ def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 // GitHub repo to check for updates (filled in automatically)
 def updateRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
 def keystorePath = System.getenv("KEYSTORE_FILE")
+// Google Sheet web app URL (from the SHEET_API_URL secret)
+def sheetApiUrl = (System.getenv("SHEET_API_URL") ?: "").trim()
 
 android {
     namespace 'com.triptracker.app'
@@ -20,6 +22,7 @@ android {
         versionCode buildNumber
         versionName "1.${buildNumber}"
         buildConfigField "String", "UPDATE_REPO", "\"${updateRepo}\""
+        buildConfigField "String", "SHEET_API_URL", "\"${sheetApiUrl}\""
     }
 
     buildFeatures {

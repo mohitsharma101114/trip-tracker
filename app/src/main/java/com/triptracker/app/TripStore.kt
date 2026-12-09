@@ -242,6 +242,7 @@ object TripStore {
     }
 
     /** Save the finished trip to the permanent list. */
+    @Synchronized
     private fun saveTrip(c: Context, auto: Boolean) {
         if (points.size < 2 && stops.isEmpty()) return
         val arr = loadArray(c)
@@ -252,8 +253,24 @@ object TripStore {
         o.put("pts", ptsJson(points))
         o.put("stops", stopsJson(stops))
         o.put("auto", auto)
+        o.put("email", Session.email(c) ?: "")
+        o.put("synced", false)
         arr.put(o)
         prefs(c).edit().putString("list", arr.toString()).apply()
+    }
+
+    /** Mark a trip as uploaded to the Google Sheet. */
+    @Synchronized
+    fun markSynced(c: Context, start: Long, email: String) {
+        val arr = loadArray(c)
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            if (o.optLong("start") == start) {
+                o.put("synced", true)
+                o.put("email", email)
+            }
+        }
+        prefs(c).edit().putString("list", arr.toString()).commit()
     }
 
     // ===== Persist the running trip (in case Android kills the app) =====

@@ -41,6 +41,7 @@ class LocationService : Service() {
         if (reachedStart) {
             TripStore.finish(this, auto = true)
             showEndedNotif()
+            Sync.start(this)   // send the trip to the Google Sheet
             stopTracking()
             return
         }

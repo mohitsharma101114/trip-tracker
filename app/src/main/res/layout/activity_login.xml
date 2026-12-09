@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0F172A"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:padding="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:text="Trip Tracker"
+            android:textColor="#38BDF8"
+            android:textSize="30sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="Log in with your email"
+            android:textColor="#F1F5F9"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:gravity="center"/>
+
+        <TextView
+            android:id="@+id/subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="We will send a 6-digit code to your email."
+            android:textColor="#94A3B8"
+            android:textSize="15sp"
+            android:gravity="center"/>
+
+        <!-- Step 1: email -->
+        <EditText
+            android:id="@+id/email"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:hint="Email address"
+            android:inputType="textEmailAddress"
+            android:textColor="#F1F5F9"
+            android:textColorHint="#64748B"
+            android:backgroundTint="#38BDF8"
+            android:padding="14dp"/>
+
+        <!-- Step 2: OTP -->
+        <EditText
+            android:id="@+id/otp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:hint="6-digit OTP"
+            android:inputType="number"
+            android:maxLength="6"
+            android:textSize="24sp"
+            android:letterSpacing="0.3"
+            android:gravity="center"
+            android:textColor="#F1F5F9"
+            android:textColorHint="#64748B"
+            android:backgroundTint="#38BDF8"
+            android:padding="14dp"
+            android:visibility="gone"/>
+
+        <!-- Step 3: PIN -->
+        <EditText
+            android:id="@+id/pin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:hint="4-digit PIN"
+            android:inputType="numberPassword"
+            android:maxLength="4"
+            android:textSize="24sp"
+            android:letterSpacing="0.5"
+            android:gravity="center"
+            android:textColor="#F1F5F9"
+            android:textColorHint="#64748B"
+            android:backgroundTint="#38BDF8"
+            android:padding="14dp"
+            android:visibility="gone"/>
+
+        <EditText
+            android:id="@+id/pin2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="Confirm PIN"
+            android:inputType="numberPassword"
+            android:maxLength="4"
+            android:textSize="24sp"
+            android:letterSpacing="0.5"
+            android:gravity="center"
+            android:textColor="#F1F5F9"
+            android:textColorHint="#64748B"
+            android:backgroundTint="#38BDF8"
+            android:padding="14dp"
+            android:visibility="gone"/>
+
+        <TextView
+            android:id="@+id/error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="#F87171"
+            android:textSize="14sp"
+            android:gravity="center"
+            android:visibility="gone"/>
+
+        <Button
+            android:id="@+id/action"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Send OTP"
+            android:textStyle="bold"/>
+
+        <ProgressBar
+            android:id="@+id/progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"/>
+
+        <TextView
+            android:id="@+id/link"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:padding="8dp"
+            android:textColor="#38BDF8"
+            android:textSize="15sp"
+            android:visibility="gone"/>
+
+        <TextView
+            android:id="@+id/back"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="← Use a different email"
+            android:textColor="#94A3B8"
+            android:textSize="14sp"
+            android:visibility="gone"/>
+    </LinearLayout>
+</ScrollView>
