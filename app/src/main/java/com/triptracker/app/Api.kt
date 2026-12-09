@@ -89,6 +89,13 @@ object Api {
                 .put("pin", pin).put("reset", reset).put("device", device)
         )
 
+    fun checkEmail(email: String) =
+        call(JSONObject().put("action", "checkEmail").put("email", email))
+
+    fun loginPin(email: String, pin: String) =
+        call(JSONObject().put("action", "loginPin").put("email", email)
+            .put("pin", pin).put("device", device))
+
     fun uploadTrip(token: String, trip: JSONObject) =
         call(JSONObject().put("action", "uploadTrip").put("token", token)
             .put("trip", trip).put("device", device))
