@@ -11,8 +11,10 @@ import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 
 /**
- * Login: email -> OTP sent to that email -> PIN.
- * First time (or "Forgot PIN"): the user creates a PIN. Next times: the user enters it.
+ * First time:   email -> OTP sent to that email -> create PIN.
+ * Next times:   email -> PIN (no OTP).
+ * Forgot PIN:   OTP to the email -> create a new PIN.
+ * The user stays logged in until they tap Logout.
  */
 class LoginActivity : AppCompatActivity() {
 
@@ -22,6 +24,7 @@ class LoginActivity : AppCompatActivity() {
     private var email = ""
     private var verifyToken = ""
     private var resetPin = false
+    private var forgotFlow = false
 
     private lateinit var titleView: TextView
     private lateinit var subtitle: TextView
@@ -73,8 +76,8 @@ class LoginActivity : AppCompatActivity() {
         when (s) {
             Step.EMAIL -> {
                 titleView.text = "Log in with your email"
-                subtitle.text = "We will send a 6-digit code to your email."
-                action.text = "Send OTP"
+                subtitle.text = "Enter your email to log in or sign up."
+                action.text = "Continue"
             }
             Step.OTP -> {
                 titleView.text = "Enter the OTP"
@@ -111,21 +114,28 @@ class LoginActivity : AppCompatActivity() {
                     showError("Please enter a valid email address"); return
                 }
                 email = e
-                request({ Api.requestOtp(email) }) { show(Step.OTP) }
+                forgotFlow = false
+                request({ Api.checkEmail(email) }) { r ->
+                    if (r.optBoolean("registered")) {
+                        show(Step.PIN_ENTER)              // returning user: PIN only
+                    } else {
+                        request({ Api.requestOtp(email) }) { show(Step.OTP) }   // new user: OTP first
+                    }
+                }
             }
             Step.OTP -> {
                 val otp = otpBox.text.toString().trim()
                 if (otp.length != 6) { showError("Enter the 6-digit code"); return }
                 request({ Api.verifyOtp(email, otp) }) { r ->
                     verifyToken = r.optString("verifyToken")
-                    resetPin = false
-                    show(if (r.optBoolean("hasPin")) Step.PIN_ENTER else Step.PIN_CREATE)
+                    resetPin = forgotFlow
+                    show(Step.PIN_CREATE)
                 }
             }
             Step.PIN_ENTER -> {
                 val pin = pinBox.text.toString()
                 if (pin.length != 4) { showError("PIN must be 4 digits"); return }
-                request({ Api.pin(verifyToken, pin, reset = false) }) { r -> loggedIn(r) }
+                request({ Api.loginPin(email, pin) }) { r -> loggedIn(r) }
             }
             Step.PIN_CREATE -> {
                 val pin = pinBox.text.toString()
@@ -141,7 +151,11 @@ class LoginActivity : AppCompatActivity() {
             Step.OTP -> request({ Api.requestOtp(email) }) {
                 showError("A new OTP has been sent")
             }
-            Step.PIN_ENTER -> { resetPin = true; show(Step.PIN_CREATE) }
+            Step.PIN_ENTER -> {
+                // Forgot PIN: verify the email with an OTP, then create a new PIN
+                forgotFlow = true
+                request({ Api.requestOtp(email) }) { show(Step.OTP) }
+            }
             else -> {}
         }
     }
