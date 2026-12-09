@@ -246,6 +246,7 @@ class MainActivity : AppCompatActivity() {
             val cur = TripStore.currentStop
             val n = TripStore.stops.size
             val txt = when {
+                !TripStore.departed -> "Waiting — km will count after you move 100 m from the start point"
                 cur != null -> "⏸ Stopped here for ${fmtMin(cur.durationMs)} (since ${fmtTime(cur.start)})" +
                         if (n > 1) "  •  $n stops in total" else ""
                 n > 0 -> "$n stops so far  •  Total ${fmtMin(TripStore.stops.sumOf { it.durationMs })}"
